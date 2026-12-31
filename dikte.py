@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-SURUM = "0.1.0"
+SURUM = "0.1.1"
 KOK = Path(os.environ.get("DIKTE_VERI") or Path.home() / ".dikte")
 MOTOR = KOK / "motor" / "Release" / "whisper-server.exe"
 MOTOR_CUDA = KOK / "motor-cuda" / "Release" / "whisper-server.exe"
@@ -265,9 +265,12 @@ class Motor:
                 time.sleep(0.2)
         raise TimeoutError("Motor zamanında açılmadı")
 
-    def cevir(self, ses):
+    def cevir(self, ses, onizleme=False):
+        # Kısaltılmış bağlam hızlıdır ama cümle tekrarına yol açabilir: ekran kartında
+        # yalnızca önizlemede, işlemcide ise süre kabul edilebilir kalsın diye her zaman.
+        baglam = ses_baglami(len(ses) / HIZ) if onizleme or not self.cuda else 0
         alanlar = {"response_format": "json", "language": "tr", "temperature": "0",
-                   "audio_ctx": str(ses_baglami(len(ses) / HIZ))}
+                   "audio_ctx": str(baglam)}
         if self.ayar["sozluk"]:
             alanlar["prompt"] = ", ".join(self.ayar["sozluk"]) + "."
         sinir = uuid.uuid4().hex
@@ -406,7 +409,7 @@ class Uygulama:
                 continue
             sinir = ONIZLEME_PENCERESI_SN * HIZ
             try:
-                metin = motor.cevir(ses[-sinir:])
+                metin = motor.cevir(ses[-sinir:], onizleme=True)
             except Exception:
                 continue  # asıl çeviri hatayı ayrıca ele alır
             if metin and no == self.kayit_no:

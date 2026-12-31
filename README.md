@@ -57,14 +57,15 @@ i5-12450H ve RTX 4050 Laptop üzerinde, arka planda oyunlar açıkken ölçüld�
 
 | Ses | Ekran kartı | İşlemci |
 |---|---|---|
-| 3,6 sn | 0,2 sn | 13,8 sn |
-| 10,3 sn | 0,3 sn | 19,2 sn |
+| 3,6 sn | 0,7 sn | 13,8 sn |
+| 10,3 sn | 0,8 sn | 19,2 sn |
 
 ## Bilinen sınırlar
 
 - Yönetici olarak çalışan programlara yazamayabilir.
 - Canlı önizleme, tam ekran çalışan bazı oyunların üstünde görünmez.
 - Ekran kartıyla çalışırken yaklaşık 1,9 GB ekran kartı belleği kullanır.
+- İşlemciyle çalışırken kısa kayıtlarda bazen bir cümle iki kez yazılabilir.
 - Gürültüde ve birden fazla kişinin konuştuğu ortamlarda hata artar.
 
 ## Geliştirme
