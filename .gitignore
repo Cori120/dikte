@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+ayarlar.json
+*.bin
+*.zip
+*.wav
+not.txt
+dikte/
