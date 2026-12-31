@@ -14,6 +14,7 @@ _gecici = tempfile.TemporaryDirectory()
 os.environ["DIKTE_VERI"] = _gecici.name
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import dikte as d  # noqa: E402
+import ses_testi as st  # noqa: E402
 
 
 def isle(metin, **ek):
@@ -73,6 +74,35 @@ class AyarTesti(unittest.TestCase):
         d.AYAR_DOSYASI.write_text(json.dumps({"tus": "yok", "sozluk": "x", "ekran_karti": False}), encoding="utf-8-sig")
         ayar = d.ayarlari_oku()
         self.assertEqual((ayar["tus"], ayar["sozluk"], ayar["ekran_karti"]), ("Sağ Ctrl", [], False))
+
+
+class SesTestiOlcumu(unittest.TestCase):
+    def test_bicim_farki_hata_degildir(self):
+        self.assertEqual(st.hatalar("İlgini çekerse, kâğıt GitHub'a!", "ilgini çekerse kağıt Github’a."), [])
+        self.assertNotEqual(st.hatalar("ışık", "isik"), [])
+
+    def test_yanlis_eksik_ve_fazla_kelime(self):
+        self.assertEqual(st.hatalar("yarın geç gelirim", "yarın genç gelirim"), [("geç", "genç")])
+        self.assertEqual(st.hatalar("yarın geç gelirim", "yarın gelirim"), [("geç", "")])
+        self.assertEqual(st.hatalar("yarın gelirim", "yarın da gelirim"), [("", "da")])
+        self.assertEqual(st.hatalar("bir iki", ""), [("bir", ""), ("iki", "")])
+
+    def test_dogruluk(self):
+        self.assertEqual(st.dogruluk([{"beklenen": "a b c d", "duyulan": "a b x d"}]), 75)
+        self.assertEqual(st.dogruluk([{"beklenen": "a", "duyulan": "x y z"}]), 0)
+        self.assertEqual(st.dogruluk([]), 0)
+
+    def test_sozluk_bicimi(self):
+        self.assertEqual(st.sozluk_bicimi("Discord'dan"), "Discord")
+        self.assertEqual(st.sozluk_bicimi("köşedeki,"), "köşedeki")
+
+    def test_onceki_sonuc_yalnizca_tamamlanan_testten(self):
+        kok = Path(_gecici.name) / "ses-testi"
+        for ad, tamam, oran in (("1", True, 90), ("2", True, 95), ("3", False, 50)):
+            (kok / ad).mkdir(parents=True)
+            (kok / ad / "sonuc.json").write_text(json.dumps({"tamamlandi": tamam, "dogruluk": oran}), encoding="utf-8")
+        self.assertEqual(st.onceki_dogruluk(kok), 95)
+        self.assertEqual(st.onceki_dogruluk(kok, haric=kok / "2"), 90)
 
 
 if __name__ == "__main__":

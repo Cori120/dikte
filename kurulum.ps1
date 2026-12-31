@@ -62,7 +62,7 @@ try {
     Get-Dogrulanmis 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin' $model '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2'
 
     Write-Host '4/4 Uygulama'
-    Copy-Item (Join-Path $PSScriptRoot 'dikte.py'), (Join-Path $PSScriptRoot 'dikte.ico') "$veri\uygulama" -Force
+    Copy-Item (Join-Path $PSScriptRoot 'dikte.py'), (Join-Path $PSScriptRoot 'ses_testi.py'), (Join-Path $PSScriptRoot 'dikte.ico') "$veri\uygulama" -Force
     if (-not $KisayolYok) {
         $k = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Dikte.lnk'))
         $k.TargetPath = "$venv\Scripts\pythonw.exe"

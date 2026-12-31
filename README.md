@@ -11,7 +11,8 @@ Tuşu basılı tut, konuş, bırak: metin imlecin olduğu yere yazılır. Sesini
 - **Çoğu programda çalışır:** Panonuza dokunmadan doğrudan yazar.
 - **Sesli komut:** "Yeni satır" ve "yeni paragraf".
 - **Kişisel sözlük:** İsimleri, terimleri ve sık yapılan hataları öğretebilirsiniz.
-- **Gizlilik:** Ses yalnızca bellekte tutulur, diske yazılmaz. Mikrofon sadece tuş basılıyken açıktır. Kurulumdan sonra internet gerekmez.
+- **Ses testi:** 20 cümle okuyun, hangi kelimelerde hata yapıldığını görün.
+- **Gizlilik:** Dikte ederken ses yalnızca bellekte tutulur, diske yazılmaz. Mikrofon sadece tuş basılıyken açıktır. Kurulumdan sonra internet gerekmez.
 
 ## Kurulum
 
@@ -30,6 +31,12 @@ Kurulum yaklaşık 1,3 GB indirir (ekran kartı yoksa 560 MB). Dosyalar resmî k
 3. **Sağ Ctrl**'yi basılı tutun, **Dinliyorum** yazısını görünce konuşun, bitince bırakın.
 
 Tek seferde en fazla 2 dakika konuşabilirsiniz. Tuşu pencereden F8 veya F9 yapabilirsiniz.
+
+### Ses testi
+
+Penceredeki **Ses testi** düğmesine basıp 20 cümleyi okuyun (yaklaşık 5 dakika). Sonunda doğru yazılan kelimelerin oranını ve hataları görürsünüz; isim ve terimleri seçip sözlüğe ekleyebilirsiniz.
+
+Bu testin ses kayıtları `%USERPROFILE%\.dikte\ses-testi` klasöründe saklanır ve hiçbir yere gönderilmez. Test sonundaki düğmeyle silebilirsiniz.
 
 ### Sözlük ve ayarlar
 

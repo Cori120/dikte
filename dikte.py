@@ -1,6 +1,7 @@
 """Yerel Türkçe dikte: tuşu basılı tut, konuş, bırak; metin imlecin olduğu yere yazılır.
 
 Ses yalnızca bellekte tutulur ve bu bilgisayardaki whisper-server'a gönderilir.
+Tek istisna, kullanıcının başlattığı ses testidir: kayıtlar bu bilgisayarda saklanır.
 """
 import ctypes
 import io
@@ -21,12 +22,15 @@ from pathlib import Path
 
 import numpy as np
 
-SURUM = "0.1.1"
+from ses_testi import SesTesti
+
+SURUM = "0.2.0"
 KOK = Path(os.environ.get("DIKTE_VERI") or Path.home() / ".dikte")
 MOTOR = KOK / "motor" / "Release" / "whisper-server.exe"
 MOTOR_CUDA = KOK / "motor-cuda" / "Release" / "whisper-server.exe"
 MODEL = KOK / "model" / "ggml-large-v3-turbo-q5_0.bin"
 AYAR_DOSYASI = KOK / "ayarlar.json"
+TEST_KLASORU = KOK / "ses-testi"
 
 HIZ = 16000
 EN_KISA_SN = 0.35
@@ -349,7 +353,7 @@ class Uygulama:
         self.motor, self.kapaniyor = None, False
         self.p = p = tk.Tk()
         p.title(f"Dikte {SURUM}")
-        p.geometry("520x280")
+        p.geometry("600x280")
         simge = Path(__file__).with_name("dikte.ico")
         if simge.exists():
             p.iconbitmap(default=str(simge))
@@ -369,6 +373,8 @@ class Uygulama:
         kutu.bind("<<ComboboxSelected>>", self._tus_degisti)
         ttk.Button(ust, text="Son metni kopyala", command=self._kopyala).pack(side="right")
         ttk.Button(ust, text="Sözlük ve ayarlar", command=self._ayar_ac).pack(side="right", padx=6)
+        ttk.Button(ust, text="Ses testi", command=self._test_ac).pack(side="right")
+        self.test = None
         self.gecmis = tk.Text(p, wrap="word", font=("Segoe UI", 10), padx=8, pady=6, state="disabled")
         self.gecmis.pack(fill="both", expand=True)
         self.son_metin = ""
@@ -385,6 +391,32 @@ class Uygulama:
         except OSError as h:
             self._bildir(f"Ayar kaydedilemedi: {h}", "#b3261e")
         self.p.focus_set()
+
+    def _test_ac(self):
+        if self.test:
+            self.test.p.lift()
+        elif self.motor is None:
+            self._bildir("Ses testi için modelin yüklenmesini bekleyin", "#666666")
+        else:
+            self.test = SesTesti(self.p, TEST_KLASORU, wav_yap, lambda: self.ayar["tus"],
+                                 self._sozluge_ekle, self._test_kapandi)
+
+    def _test_kapandi(self):
+        self.test = None
+
+    def _sozluge_ekle(self, kelimeler):
+        """Kullanıcının elle yaptığı değişiklikleri ezmemek için dosyanın güncel hâline ekler."""
+        yeni = json.loads(AYAR_DOSYASI.read_text(encoding="utf-8-sig"))
+        if not isinstance(yeni, dict) or not isinstance(yeni.get("sozluk", []), list):
+            raise ValueError("ayarlar.json beklenen biçimde değil")
+        yeni["sozluk"] = list(dict.fromkeys(yeni.get("sozluk", []) + kelimeler))
+        ayarlari_yaz(yeni)
+        self._ayar_yenile()
+
+    def _pencere_bizim(self):
+        surec = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(wintypes.HWND(user32.GetForegroundWindow()), ctypes.byref(surec))
+        return surec.value == os.getpid()
 
     def _ayar_ac(self):
         subprocess.Popen(["notepad.exe", str(AYAR_DOSYASI)])
@@ -443,6 +475,13 @@ class Uygulama:
                     self.onizleme.goster(yazi)
             elif tur == "gizle":
                 self.onizleme.gizle()
+            elif tur.startswith("test"):
+                if self.test and tur == "test":
+                    self.test.sonuc_geldi(*renk, yazi)
+                elif self.test and tur == "test_durum":
+                    self.test.durum_goster(yazi)
+                elif self.test:
+                    self.test.anlasilamadi(yazi)
             else:
                 self.son_metin = yazi
                 self.gecmis.config(state="normal")
@@ -458,17 +497,28 @@ class Uygulama:
             vk = TUSLAR[self.ayar["tus"]]
             if self.motor is None or not basili(vk):
                 continue
+            # Test penceresi açıkken başka programa yazmak yine mümkün olsun.
+            test = self.test if self.test and self._pencere_bizim() else None
+            if test and (test.bekliyor or not test.etkin()):
+                while basili(vk):
+                    time.sleep(0.02)
+                continue
+            cumle = (test.yol, test.sira) if test else None
             try:
                 kayit = Kayit()
             except Exception as h:
                 self._bildir(f"Mikrofon açılamadı: {h}", "#b3261e")
+                if test:
+                    self.olaylar.put(("test_olmadi", f"Mikrofon açılamadı: {h}", ""))
                 while basili(vk):
                     time.sleep(0.02)
                 continue
             self._ayar_yenile()
             self.kayit_no += 1
             self._bildir("Dinliyorum…", "#c62828")
-            canli = self.motor.cuda and self.ayar["canli_onizleme"]
+            if test:
+                self.olaylar.put(("test_durum", "Dinliyorum…", ""))
+            canli = self.motor.cuda and self.ayar["canli_onizleme"] and not test
             if canli:
                 self.olaylar.put(("onizleme", "Dinliyorum…", self.kayit_no))
             basla = son = time.time()
@@ -485,14 +535,22 @@ class Uygulama:
                 ses = kayit.bitir()
             except Exception as h:
                 self._bildir(f"Kayıt hatası: {h}", "#b3261e")
+                if test:
+                    self.olaylar.put(("test_olmadi", f"Kayıt hatası, yeniden okuyun: {h}", ""))
                 continue
             if konusma_var(ses):
                 self._bildir("Yazıya çevriliyor…", "#ef6c00")
-                self.isler.put((ses, pencere))
+                if test:
+                    test.bekliyor = True
+                    self.olaylar.put(("test_durum", "Yazıya çevriliyor…", ""))
+                self.isler.put((ses, pencere, cumle))
             elif len(ses) >= EN_KISA_SN * HIZ:
                 self._bildir("Ses duyulmadı, mikrofonu kontrol edin", "#666666")
             else:
                 self._hazir()
+            if test and not test.bekliyor:
+                self.olaylar.put(("test_olmadi", "Ses duyulmadı. Tuşu cümle bitene kadar basılı tutun, "
+                                  "olmazsa mikrofonu kontrol edin.", ""))
             while basili(vk):  # süre sınırında tuş hâlâ basılıysa yeniden başlama
                 time.sleep(0.02)
 
@@ -506,7 +564,7 @@ class Uygulama:
         self.motor = motor
         self._hazir()
         while True:
-            ses, pencere = self.isler.get()
+            ses, pencere, cumle = self.isler.get()
             try:
                 basla = time.time()
                 try:
@@ -524,6 +582,12 @@ class Uygulama:
                 metin = metni_isle(metin, self.ayar)
                 if not metin:
                     self._bildir("Konuşma anlaşılamadı", "#666666")
+                    if cumle:
+                        self.olaylar.put(("test_olmadi", "Konuşma anlaşılamadı, aynı cümleyi yeniden okuyun.", ""))
+                    continue
+                if cumle:
+                    self.olaylar.put(("test", metin, (*cumle, ses)))
+                    self._hazir()
                     continue
                 self.olaylar.put(("metin", metin, ""))
                 if user32.GetForegroundWindow() != pencere:
@@ -534,6 +598,8 @@ class Uygulama:
                     self._bildir("Yazılamadı: metin aşağıda, kopyalayın", "#b3261e")
             except Exception as h:
                 self._bildir(f"Hata: {h}", "#b3261e")
+                if cumle:
+                    self.olaylar.put(("test_olmadi", f"Çeviri yapılamadı, yeniden okuyun: {h}", ""))
 
 
 def main():
